@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Login with Firebase</title>
+  <title>Login with Firebase (TikTok Name)</title>
 </head>
 <body>
   <h2>Signup</h2>
@@ -19,11 +19,10 @@
 
   <!-- Firebase App -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"></script>
 
   <script>
-    // Replace this with YOUR config from Firebase
+    // 1️⃣ Replace with your Firebase config
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY",
       authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
@@ -35,46 +34,67 @@
 
     // Initialize Firebase
     const app = firebase.initializeApp(firebaseConfig);
-    const auth = firebase.auth();
     const db = firebase.firestore();
 
-    // Signup function
-    function signup() {
-      const tiktokName = document.getElementById("tiktokName").value;
-      const password = document.getElementById("signupPassword").value;
+    // 2️⃣ Signup: store TikTok name and password in Firestore
+    async function signup() {
+      const tiktokName = document.getElementById("tiktokName").value.trim();
+      const password = document.getElementById("signupPassword").value.trim();
 
-      // Use TikTok name as fake email
-      const fakeEmail = tiktokName + "@tiktok.com";
+      if (!tiktokName || !password) {
+        document.getElementById("message").innerText = "Please enter both fields.";
+        return;
+      }
 
-      auth.createUserWithEmailAndPassword(fakeEmail, password)
-        .then((userCredential) => {
-          // Save TikTok name to Firestore
-          return db.collection("users").doc(userCredential.user.uid).set({
-            tiktokName: tiktokName
-          });
-        })
-        .then(() => {
-          document.getElementById("message").innerText = "Signup successful ✅";
-        })
-        .catch((error) => {
-          document.getElementById("message").innerText = error.message;
+      try {
+        // Check if TikTok name already exists
+        const snapshot = await db.collection("users")
+          .where("tiktokName", "==", tiktokName)
+          .get();
+
+        if (!snapshot.empty) {
+          document.getElementById("message").innerText = "TikTok name already taken.";
+          return;
+        }
+
+        // Add user to Firestore
+        await db.collection("users").add({
+          tiktokName: tiktokName,
+          password: password, // For production, hash the password!
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+
+        document.getElementById("message").innerText = "Signup successful ✅";
+      } catch (error) {
+        document.getElementById("message").innerText = error.message;
+      }
     }
 
-    // Login function
-    function login() {
-      const loginName = document.getElementById("loginName").value;
-      const password = document.getElementById("loginPassword").value;
+    // 3️⃣ Login: check Firestore for TikTok name + password
+    async function login() {
+      const tiktokName = document.getElementById("loginName").value.trim();
+      const password = document.getElementById("loginPassword").value.trim();
 
-      const fakeEmail = loginName + "@tiktok.com";
+      if (!tiktokName || !password) {
+        document.getElementById("message").innerText = "Please enter both fields.";
+        return;
+      }
 
-      auth.signInWithEmailAndPassword(fakeEmail, password)
-        .then(() => {
-          document.getElementById("message").innerText = "Login successful 🎉";
-        })
-        .catch((error) => {
-          document.getElementById("message").innerText = error.message;
-        });
+      try {
+        const snapshot = await db.collection("users")
+          .where("tiktokName", "==", tiktokName)
+          .where("password", "==", password)
+          .get();
+
+        if (snapshot.empty) {
+          document.getElementById("message").innerText = "Login failed ❌";
+          return;
+        }
+
+        document.getElementById("message").innerText = "Login successful 🎉";
+      } catch (error) {
+        document.getElementById("message").innerText = error.message;
+      }
     }
   </script>
 </body>
